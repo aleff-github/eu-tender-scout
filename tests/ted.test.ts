@@ -75,6 +75,35 @@ describe("TED Search API client", () => {
       searchTedNotices({ query: "not-a-real-field = x" })
     ).rejects.toThrow("HTTP 400");
   });
+
+  it("reports a clear error when TED does not answer in time", async () => {
+    const controller = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(controller.signal);
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason)
+          );
+        })
+    );
+
+    const search = searchTedNotices({ query: "buyer-country = ITA" });
+    controller.abort(new DOMException("timed out", "TimeoutError"));
+
+    await expect(search).rejects.toThrow("did not respond within 20 seconds");
+    expect(timeout).toHaveBeenCalledWith(20_000);
+  });
+
+  it("keeps network failures distinct from timeouts", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network down"));
+
+    await expect(
+      searchTedNotices({ query: "buyer-country = ITA" })
+    ).rejects.toThrow("network down");
+  });
 });
 
 describe("TED notice links", () => {
@@ -214,5 +243,23 @@ describe("TED opportunity triage", () => {
     expect(query).toContain("FT ~ CSIRT");
     expect(query).not.toContain("FT ~ SOC");
     expect(query).not.toContain("FT ~ EDR");
+  });
+
+  it.each(["2026-13-45", "2026-02-30", "2025-02-29"])(
+    "rejects the impossible publication date %s",
+    (date) => {
+      expect(() =>
+        buildCybersecurityTenderQuery({ publicationFrom: date })
+      ).toThrow("not a real calendar date");
+      expect(() =>
+        buildCybersecurityTenderQuery({ publicationTo: date })
+      ).toThrow("not a real calendar date");
+    }
+  );
+
+  it("accepts leap days", () => {
+    expect(
+      buildCybersecurityTenderQuery({ publicationFrom: "2028-02-29" })
+    ).toContain("publication-date >= 20280229");
   });
 });

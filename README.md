@@ -39,12 +39,13 @@ EU Tender Scout is intended for procurement discovery and research. It does not 
 
 ## Development
 
-Requires Node.js 22 or later.
+Requires Node.js 22.19 or later.
 
 ```sh
 npm ci
 npm run check
 npm test
+npm run dev
 ```
 
 - `src/index.ts`: Cloudflare Worker entry point

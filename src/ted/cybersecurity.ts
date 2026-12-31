@@ -17,6 +17,15 @@ function compactTedDate(value: string): string {
     throw new Error("Publication dates must use YYYY-MM-DD.");
   }
 
+  // Date rolls impossible days over (Feb 30 becomes Mar 2), so compare back.
+  const parsed = new Date(`${clean}T00:00:00Z`);
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== clean
+  ) {
+    throw new Error(`Publication date ${clean} is not a real calendar date.`);
+  }
+
   return `${match[1]}${match[2]}${match[3]}`;
 }
 

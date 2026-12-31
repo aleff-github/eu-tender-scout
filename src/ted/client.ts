@@ -1,4 +1,5 @@
 const TED_SEARCH_ENDPOINT = "https://api.ted.europa.eu/v3/notices/search";
+const TED_TIMEOUT_MS = 20_000;
 
 export const DEFAULT_TENDER_FIELDS = [
   "publication-number",
@@ -87,18 +88,37 @@ function cleanFields(fields?: string[]): string[] {
   return deduplicated;
 }
 
-async function postTed(body: Record<string, unknown>): Promise<TedSearchEnvelope> {
-  const response = await fetch(TED_SEARCH_ENDPOINT, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      "User-Agent": "eu-tender-scout-mcp"
-    },
-    body: JSON.stringify(body)
-  });
+/** Sends the request and reads the whole body within a single time budget. */
+async function fetchTed(
+  body: Record<string, unknown>
+): Promise<{ response: Response; text: string }> {
+  const signal = AbortSignal.timeout(TED_TIMEOUT_MS);
 
-  const text = await response.text();
+  try {
+    const response = await fetch(TED_SEARCH_ENDPOINT, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "User-Agent": "eu-tender-scout-mcp"
+      },
+      body: JSON.stringify(body),
+      signal
+    });
+
+    return { response, text: await response.text() };
+  } catch (error) {
+    if (signal.aborted) {
+      throw new Error(
+        `TED Search API did not respond within ${TED_TIMEOUT_MS / 1000} seconds. Try again later or narrow the query.`
+      );
+    }
+    throw error;
+  }
+}
+
+async function postTed(body: Record<string, unknown>): Promise<TedSearchEnvelope> {
+  const { response, text } = await fetchTed(body);
 
   if (!response.ok) {
     const detail = text.trim().slice(0, 1200);
