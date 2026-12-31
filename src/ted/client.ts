@@ -1,5 +1,7 @@
 const TED_SEARCH_ENDPOINT = "https://api.ted.europa.eu/v3/notices/search";
 const TED_TIMEOUT_MS = 20_000;
+const DEFAULT_RETRY_DELAY_MS = 1_500;
+const MAX_RETRY_DELAY_MS = 5_000;
 
 export const DEFAULT_TENDER_FIELDS = [
   "publication-number",
@@ -88,23 +90,49 @@ function cleanFields(fields?: string[]): string[] {
   return deduplicated;
 }
 
-/** Sends the request and reads the whole body within a single time budget. */
+/** Delay before retrying a 429, or null when TED asks for a longer wait. */
+function retryDelay(response: Response): number | null {
+  const header = response.headers.get("retry-after")?.trim();
+  if (!header) return DEFAULT_RETRY_DELAY_MS;
+
+  const requested = /^\d+$/.test(header)
+    ? Number(header) * 1000
+    : Date.parse(header) - Date.now();
+  if (Number.isNaN(requested)) return DEFAULT_RETRY_DELAY_MS;
+
+  return requested <= MAX_RETRY_DELAY_MS ? Math.max(0, requested) : null;
+}
+
+/**
+ * Sends the request and reads the whole body within a single time budget,
+ * retrying once when TED rate-limits it.
+ */
 async function fetchTed(
   body: Record<string, unknown>
 ): Promise<{ response: Response; text: string }> {
   const signal = AbortSignal.timeout(TED_TIMEOUT_MS);
 
   try {
-    const response = await fetch(TED_SEARCH_ENDPOINT, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "User-Agent": "eu-tender-scout-mcp"
-      },
-      body: JSON.stringify(body),
-      signal
-    });
+    const send = () =>
+      fetch(TED_SEARCH_ENDPOINT, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "User-Agent": "eu-tender-scout-mcp"
+        },
+        body: JSON.stringify(body),
+        signal
+      });
+
+    let response = await send();
+    const delay = response.status === 429 ? retryDelay(response) : null;
+
+    if (delay !== null) {
+      await response.body?.cancel();
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      response = await send();
+    }
 
     return { response, text: await response.text() };
   } catch (error) {
@@ -120,8 +148,16 @@ async function fetchTed(
 async function postTed(body: Record<string, unknown>): Promise<TedSearchEnvelope> {
   const { response, text } = await fetchTed(body);
 
+  if (response.status === 429) {
+    throw new Error(
+      "TED Search API is receiving too many requests right now (HTTP 429). Wait a minute and try again."
+    );
+  }
+
   if (!response.ok) {
-    const detail = text.trim().slice(0, 1200);
+    // Gateway error pages are HTML and say nothing useful beyond the status.
+    const isHtml = text.trimStart().startsWith("<");
+    const detail = isHtml ? "" : text.trim().slice(0, 1200);
     throw new Error(
       `TED Search API request failed with HTTP ${response.status}${detail ? `: ${detail}` : "."}`
     );

@@ -95,7 +95,7 @@
         "commerce_description": "EU Tender Scout is read-only and does not sell products, process payments, submit bids, or perform procurement transactions."
       },
       "publication": {
-        "release_notes": "EU Tender Scout 0.1.5 reports a clear error when TED does not respond within 20 seconds, rejects impossible publication dates in the cybersecurity preset, and updates server dependencies with security fixes. Tool names and inputs are unchanged."
+        "release_notes": "EU Tender Scout 0.1.5 reports a clear error when TED does not respond within 20 seconds, retries once when TED rate-limits a request, rejects impossible publication dates in the cybersecurity preset, and updates server dependencies with security fixes. Tool names and inputs are unchanged."
       }
     }
   },

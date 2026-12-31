@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildCybersecurityTenderQuery,
   buildTedNoticeLinks,
@@ -95,6 +95,72 @@ describe("TED Search API client", () => {
 
     await expect(search).rejects.toThrow("did not respond within 20 seconds");
     expect(timeout).toHaveBeenCalledWith(20_000);
+  });
+
+  describe("when TED rate-limits the request", () => {
+    const limited = (headers?: Record<string, string>) =>
+      new Response("<html>429 Too Many Requests</html>", {
+        status: 429,
+        headers
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("waits as requested, retries once, and returns the result", async () => {
+      const fetchMock = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(limited({ "Retry-After": "3" }))
+        .mockResolvedValueOnce(new Response('{"totalNoticeCount":7}'));
+
+      const search = searchTedNotices({ query: "buyer-country = ITA" });
+      await vi.advanceTimersByTimeAsync(2_900);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect((await search).response.totalNoticeCount).toBe(7);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives up after one retry with a readable message", async () => {
+      const fetchMock = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async () => limited());
+
+      const failure = expect(
+        searchTedNotices({ query: "buyer-country = ITA" })
+      ).rejects.toThrow(/^TED Search API is receiving too many requests[^<]*$/);
+      await vi.advanceTimersByTimeAsync(1_500);
+
+      await failure;
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not retry when TED asks for a long wait", async () => {
+      const fetchMock = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(limited({ "Retry-After": "60" }));
+
+      await expect(
+        searchTedNotices({ query: "buyer-country = ITA" })
+      ).rejects.toThrow("too many requests");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("omits HTML error pages from error messages", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("<html>Bad Gateway</html>", { status: 502 })
+    );
+
+    await expect(
+      searchTedNotices({ query: "buyer-country = ITA" })
+    ).rejects.toThrow(/HTTP 502\.$/);
   });
 
   it("keeps network failures distinct from timeouts", async () => {
