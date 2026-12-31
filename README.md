@@ -1,5 +1,7 @@
 # EU Tender Scout
 
+**[Open EU Tender Scout in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6ac5036664348191a93cef94cb17cbc6)**
+
 EU Tender Scout is a read-only ChatGPT plugin for discovering and triaging European public procurement opportunities from the official TED (Tenders Electronic Daily) dataset.
 
 It keeps official notice evidence separate from relevance assessment and does not treat TED `ACTIVE` status alone as proof that a competition is still open.
@@ -17,7 +19,7 @@ It keeps official notice evidence separate from relevance assessment and does no
 
 ## Example
 
-> Find cybersecurity-related public procurement opportunities in Italy published between September 1 and October 4, 2026. Focus on confirmed open competitions and show the 5 most relevant opportunities. Keep official TED evidence separate from your relevance assessment.
+> Find cybersecurity-related public procurement opportunities in Italy published in the last 30 days. Focus on confirmed open competitions and show the 5 most relevant opportunities. Keep official TED evidence separate from your relevance assessment.
 
 ## Opportunity triage
 
@@ -34,6 +36,21 @@ The classification is intentionally conservative. Official TED notices and procu
 ## Scope
 
 EU Tender Scout is intended for procurement discovery and research. It does not submit bids, determine legal eligibility, or replace official procurement documents or professional advice.
+
+## Development
+
+Requires Node.js 22 or later.
+
+```sh
+npm ci
+npm run check
+npm test
+```
+
+- `src/index.ts`: Cloudflare Worker entry point
+- `src/server.ts`: MCP tool definitions
+- `src/ted/`: TED API client, notice triage, query preset, and link building
+- `plugin/`: published plugin manifest and skill
 
 ## Privacy and terms
 
