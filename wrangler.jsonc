@@ -3,6 +3,7 @@
   "name": "eu-tender-scout-mcp",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-04",
+  "previews": {},
   "build": {
     "command": "npm run check && npm test"
   }

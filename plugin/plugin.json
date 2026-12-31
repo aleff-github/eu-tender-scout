@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "eu-tender-scout",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Search and triage EU public procurement opportunities using official TED data.",
   "author": {
     "name": "aleff-github",
@@ -95,7 +95,7 @@
         "commerce_description": "EU Tender Scout is read-only and does not sell products, process payments, submit bids, or perform procurement transactions."
       },
       "publication": {
-        "release_notes": "Initial public release of EU Tender Scout 0.1.4 with evidence-first TED search, conservative opportunity triage, canonical TED links, and high-precision cybersecurity discovery."
+        "release_notes": "EU Tender Scout 0.1.5 reports a clear error when TED does not respond within 20 seconds, retries once when TED rate-limits a request, rejects impossible publication dates in the cybersecurity preset, and updates server dependencies with security fixes. Tool names and inputs are unchanged."
       }
     }
   },
